@@ -7,6 +7,7 @@ name = "showdown-avatar-mcp"
 version = "0.1.0"
 description = "MCP server, Smogon style spec, reference sprite picker, and 80x80 pixel-art post-processor for Pokemon Showdown custom avatars."
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=2.0.0",
