@@ -59,3 +59,33 @@ showdown-avatar-mcp validate examples/hex_researcher_80x80.png
 - `unique_colors`: `16`
 - `bbox`: `38x74` (`top_pad_px: 5`, `bottom_pad_px: 1`)
 - `stray_pixels`: `0`, `pure_black_pct`: `0.0%`
+
+---
+
+## Example 3: Trainer + Companion Pokémon (Ace Trainer & Gengar)
+
+### Prompt & Reference Lookup Command
+```bash
+showdown-avatar-mcp pokemon "gengar" --limit 2
+showdown-avatar-mcp prompt \
+  "cool ace trainer in dark charcoal and violet zip-up hoodie with backward grey cap" \
+  --companion "gengar"
+```
+
+### Finalize & Validate Command
+```bash
+showdown-avatar-mcp finalize examples/trainer_gengar_raw.jpg examples/trainer_gengar_80x80.png --max-colors 16
+showdown-avatar-mcp validate examples/trainer_gengar_80x80.png
+```
+
+| Stage | Visual | Specs & Notes |
+|---|---|---|
+| **Raw Generator Output (`1024x1024`)** | <img src="trainer_gengar_raw.jpg" width="220" alt="Raw Trainer + Gengar output"/> | Generated with Gen-5 trainer (`hilbert`) + Gen-5 `gengar` style refs |
+| **Final Showdown Sprite (`80x80`)** | ![Trainer + Gengar 80x80](trainer_gengar_80x80.png) | Exact `80x80` indexed PNG (`mode: P`, `1,661` bytes, binary alpha) |
+| **4x Pixel Preview (`320x320`)** | <img src="trainer_gengar_80x80_preview_4x.png" width="220" alt="4x Trainer + Gengar preview"/> | Crisp Trainer + Gengar sharing a compact 16-color Gen-5 palette |
+
+**Validation Output (`PASS_GEN5_CLEAN`):**
+- `width x height`: `80x80`, `mode`: `P`, `semi_alpha_pixels`: `0`
+- `unique_colors`: `16`
+- `bbox`: `49x74` (`top_pad_px: 5`, `bottom_pad_px: 1`)
+- `stray_pixels`: `0`, `pure_black_pct`: `0.0%`

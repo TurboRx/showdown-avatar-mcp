@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 
 from showdown_avatar_mcp.catalog import (
     build_nano_banana_prompt,
+    find_pokemon_sprites,
     find_reference_sprites,
     load_rules,
 )
@@ -17,6 +18,7 @@ from showdown_avatar_mcp.processor import finalize_showdown_avatar
 from showdown_avatar_mcp.server import mcp
 from showdown_avatar_mcp.sync import (
     aggregate_smogon_sheets,
+    build_pokemon_catalog,
     classify_trainer_era,
     parse_showdown_trainers_html,
     parse_smogon_customs_links,
@@ -113,10 +115,31 @@ def test_mcp_server_registers_all_tools() -> None:
     assert {
         "get_smogon_avatar_rules",
         "find_reference_sprites_tool",
+        "find_pokemon_sprites_tool",
         "build_nano_banana_prompt_tool",
         "finalize_showdown_avatar_tool",
         "validate_showdown_avatar_tool",
     }.issubset(names)
+
+
+def test_pokemon_catalog_and_trainer_plus_companion_prompt() -> None:
+    p = find_pokemon_sprites("gengar", limit=2)
+    assert p["catalog_total"] >= 1000
+    assert p["pokemon"][0]["id"] == "gengar"
+    assert p["pokemon"][0]["gen5_url"].endswith("/sprites/gen5/gengar.png")
+
+    shiny_prompt = build_nano_banana_prompt(
+        "dark hoodie trainer",
+        include_companion="shiny pikachu",
+        num_refs=3,
+    )
+    assert shiny_prompt["companion_pokemon"][0]["id"] == "pikachu"
+    assert any(
+        u.endswith("/sprites/gen5-shiny/pikachu.png")
+        for u in shiny_prompt["generation_settings"]["reference_image_urls"]
+    )
+    assert "Pikachu" in shiny_prompt["prompt"]
+    assert "shiny coloration" in shiny_prompt["prompt"]
 
 
 def test_quantization_preserves_contrast_and_clears_enclosed_chroma(tmp_path: Path) -> None:
@@ -173,3 +196,17 @@ def test_sync_parsers_and_classifier() -> None:
     assert stats["top_artists"] == [["Clem", 2], ["Brumirage", 1]]
     assert stats["creation_types_personal_and_indexed"] == {"From Scratch": 1, "Small Mod": 1}
     assert stats["pubhtml_sheet_img_count"] == 1
+
+    poke = build_pokemon_catalog(
+        {
+            "gengar": {"num": 94, "name": "Gengar", "types": ["Ghost", "Poison"], "color": "Purple"},
+            "gengarmega": {"num": 94, "name": "Gengar-Mega", "baseSpecies": "Gengar", "forme": "Mega", "types": ["Ghost", "Poison"]},
+            "missingno": {"num": 0, "name": "MissingNo."},
+        },
+        gen5_html='<a href="./gengar.png">gengar.png</a><a href="./gengar-mega.png">gengar-mega.png</a>',
+        shiny_html='<a href="./gengar.png">gengar.png</a>',
+    )
+    assert poke["total_pokemon"] == 2
+    assert poke["pokemon"][0]["shiny_url"].endswith("/gengar.png")
+    assert poke["pokemon"][1]["sprite_file"] == "gengar-mega.png"
+    assert poke["pokemon"][1]["shiny_url"] is None

@@ -100,6 +100,24 @@ def load_catalog() -> dict[str, Any]:
     )
 
 
+@lru_cache(maxsize=1)
+def load_pokemon_catalog() -> dict[str, Any]:
+    """Load indexed Showdown Pokedex species and Gen-5 sprite metadata."""
+    path = DATA_DIR / "pokemon_catalog.json"
+    if not path.is_file():
+        return {"total_pokemon": 0, "pokemon": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _download_sprite(url: str, target: Path) -> str:
+    """Download a public Showdown sprite PNG once if not already cached locally."""
+    if not target.exists():
+        req = urllib.request.Request(url, headers={"User-Agent": "showdown-avatar-mcp/0.1"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            target.write_bytes(resp.read())
+    return str(target)
+
+
 def find_reference_sprites(
     query: str = "",
     era: str = "gen5_or_standard",
@@ -154,15 +172,9 @@ def find_reference_sprites(
         dest = Path(download_dir).expanduser().resolve()
         dest.mkdir(parents=True, exist_ok=True)
         for sp in selected:
-            target = dest / sp["file"]
-            if not target.exists():
-                req = urllib.request.Request(
-                    sp["url"], headers={"User-Agent": "showdown-avatar-mcp/0.1"}
-                )
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    target.write_bytes(resp.read())
-            sp["local_path"] = str(target)
-            downloaded_paths.append(str(target))
+            local = _download_sprite(sp["url"], dest / sp["file"])
+            sp["local_path"] = local
+            downloaded_paths.append(local)
 
     return {
         "query": query,
@@ -174,6 +186,84 @@ def find_reference_sprites(
     }
 
 
+def find_pokemon_sprites(
+    query: str = "",
+    pokemon_type: str = "",
+    shiny: bool = False,
+    limit: int = 5,
+    download_dir: str | None = None,
+) -> dict[str, Any]:
+    """Search Showdown Pokedex species and Gen-5 pixel sprites for companion Pokémon."""
+    catalog = load_pokemon_catalog()
+    entries: list[dict[str, Any]] = catalog.get("pokemon", [])
+    tokens = [
+        t
+        for t in re.findall(r"[a-z0-9]+", query.lower())
+        if t not in STOPWORDS and t != "shiny"
+    ]
+    type_filter = pokemon_type.strip().lower()
+    want_forme = any(
+        k in tokens for k in ("mega", "alola", "galar", "hisui", "paldea", "gmax", "therian", "origin")
+    )
+
+    scored: list[tuple[float, dict[str, Any]]] = []
+    for mon in entries:
+        types_lower = [t.lower() for t in mon.get("types", [])]
+        if type_filter and type_filter not in types_lower:
+            continue
+
+        mid = mon["id"].lower()
+        name_l = mon["name"].lower()
+        color_l = (mon.get("color") or "").lower()
+        num_str = str(mon.get("num", ""))
+
+        score = 0.0
+        for tok in tokens:
+            if tok in (mid, name_l, num_str):
+                score += 12.0
+            elif tok in mid or tok in name_l:
+                score += 5.0
+            if tok in types_lower:
+                score += 3.0
+            if tok == color_l:
+                score += 1.5
+        if tokens and score == 0.0:
+            continue
+        if not want_forme and not mon.get("forme"):
+            score += 1.0
+        scored.append((score, mon))
+
+    scored.sort(key=lambda pair: (-pair[0], pair[1].get("num", 9999), pair[1]["id"]))
+    selected = []
+    downloaded_paths: list[str] = []
+    dest = Path(download_dir).expanduser().resolve() if download_dir else None
+    if dest:
+        dest.mkdir(parents=True, exist_ok=True)
+
+    for sc, mon in scored[: max(1, min(limit, 12))]:
+        item = dict(mon, match_score=round(sc, 2))
+        chosen_url = (
+            mon.get("shiny_url") if (shiny and mon.get("shiny_url")) else mon.get("gen5_url")
+        )
+        item["selected_url"] = chosen_url
+        if dest and chosen_url:
+            fname = f"{'shiny-' if shiny and mon.get('shiny_url') else ''}{mon['sprite_file']}"
+            local = _download_sprite(chosen_url, dest / fname)
+            item["local_path"] = local
+            downloaded_paths.append(local)
+        selected.append(item)
+
+    return {
+        "query": query,
+        "pokemon_type": pokemon_type,
+        "shiny": shiny,
+        "catalog_total": catalog.get("total_pokemon", 0),
+        "count": len(selected),
+        "pokemon": selected,
+        "downloaded_paths": downloaded_paths,
+    }
+
+
 def build_nano_banana_prompt(
     character_description: str,
     pose_hint: str = "standing in a 3/4 view facing LEFT",
@@ -181,18 +271,27 @@ def build_nano_banana_prompt(
     num_refs: int = 4,
     include_companion: str = "",
 ) -> dict[str, Any]:
-    """Build a Smogon-compliant Nano Banana 3 prompt plus matching Showdown references."""
+    """Build a Smogon-compliant Nano Banana 3 prompt plus matching trainer & Pokemon references."""
     era_filter = "gen5_or_standard" if style_era.lower() in ("gen5", "bw", "bw2") else "all"
     ref_query = f"{character_description} {include_companion}".strip()
     refs = find_reference_sprites(query=ref_query, era=era_filter, limit=num_refs)
     rules = load_rules()
     tech = rules["technical_spec"]
 
-    companion_clause = (
-        f" Include a small companion element ({include_companion.strip()}) balanced cleanly inside the frame."
-        if include_companion.strip()
-        else ""
-    )
+    companion_text = include_companion.strip()
+    companion_matches: list[dict[str, Any]] = []
+    companion_clause = ""
+    if companion_text:
+        is_shiny = "shiny" in companion_text.lower()
+        poke_res = find_pokemon_sprites(query=companion_text, shiny=is_shiny, limit=2)
+        companion_matches = poke_res["pokemon"]
+        species_label = companion_matches[0]["name"] if companion_matches else companion_text
+        shiny_note = " (shiny coloration)" if is_shiny else ""
+        companion_clause = (
+            f" Include companion Pokémon {species_label}{shiny_note} beside/behind the trainer in matching "
+            "Gen 5 pixel-art style; the human trainer remains the primary focal subject (never an unmodified "
+            "standalone Pokemon) and both fit cleanly inside the 80x80 frame sharing the 15-color palette."
+        )
 
     prompt = (
         "Single full-body Pokemon Showdown custom trainer avatar sprite on a completely flat, solid, "
@@ -217,6 +316,11 @@ def build_nano_banana_prompt(
         "scenic background, busy effects, pure black thick outlines everywhere, >32 colors, watermark, text"
     )
 
+    ref_urls = [r["url"] for r in refs["references"]]
+    for mon in companion_matches[:1]:
+        if mon.get("selected_url"):
+            ref_urls.append(mon["selected_url"])
+
     return {
         "prompt": prompt,
         "negative_prompt": negative_prompt,
@@ -226,9 +330,10 @@ def build_nano_banana_prompt(
             "native_resolution": "1K (1024x1024) -> post-process to 80x80 via finalize_showdown_avatar",
             "prefer_transparent_alpha": True,
             "fallback_chroma_bg": "#FF00FF (if generator flattens alpha, processor removes uniform border)",
-            "reference_image_urls": [r["url"] for r in refs["references"]],
+            "reference_image_urls": ref_urls,
         },
         "reference_sprites": refs["references"],
+        "companion_pokemon": companion_matches,
         "post_process_targets": {
             "size": f"{tech['width']}x{tech['height']}",
             "max_colors": tech["target_palette_colors"]["ideal_gen5_max"],

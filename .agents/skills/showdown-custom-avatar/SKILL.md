@@ -10,8 +10,8 @@ Use this skill whenever the user wants to design, generate, resize, or validate 
 ## Workflow
 
 1. **Fetch Smogon rules & references first:**
-   - Call `build_nano_banana_prompt_tool` with the user's `character_description` (and optional `include_companion`).
-   - Optionally call `find_reference_sprites_tool(..., download_dir="/tmp/ps-refs")` to save 3–5 matching official Gen-5 sprites locally so your image generator can use them as visual style anchors.
+   - Call `build_nano_banana_prompt_tool` with the user's `character_description` (and optional `include_companion`, e.g. `"gengar"` or `"shiny pikachu"`).
+   - Optionally call `find_reference_sprites_tool(..., download_dir="/tmp/ps-refs")` to save 3–5 matching official Gen-5 trainer sprites, and `find_pokemon_sprites_tool(..., download_dir="/tmp/ps-refs")` when adding a companion Pokémon so your image generator uses authentic Gen-5 sprites for both.
 
 2. **Generate at 1K (`1024x1024`) with Nano Banana 3:**
    - Pass the returned `prompt`, `negative_prompt`, and `reference_sprites` (`1:1` aspect ratio, prefer transparent background or solid `#FF00FF` fallback).

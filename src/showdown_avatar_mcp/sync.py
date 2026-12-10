@@ -12,10 +12,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .catalog import DATA_DIR, load_catalog
+from .catalog import DATA_DIR, load_catalog, load_pokemon_catalog
 
 SHOWDOWN_TRAINERS_URL = "https://play.pokemonshowdown.com/sprites/trainers/"
 SHOWDOWN_RECENT_URL = "https://play.pokemonshowdown.com/sprites/trainers/?view=sprites&filter=recent"
+SHOWDOWN_POKEDEX_URL = "https://play.pokemonshowdown.com/data/pokedex.json"
+SHOWDOWN_GEN5_SPRITES_URL = "https://play.pokemonshowdown.com/sprites/gen5/"
+SHOWDOWN_GEN5_SHINY_URL = "https://play.pokemonshowdown.com/sprites/gen5-shiny/"
 SMOGON_CUSTOMS_URL = "https://www.smogon.com/smeargle/customs/"
 
 USER_AGENT = "showdown-avatar-mcp/0.1 (+https://github.com/TurboRx/showdown-avatar-mcp)"
@@ -208,17 +211,75 @@ def aggregate_smogon_sheets(
     }
 
 
+def _to_pokemon_sprite_id(dex_key: str, entry: dict[str, Any]) -> str:
+    base = entry.get("baseSpecies")
+    forme = entry.get("forme")
+    if base and forme:
+        b = re.sub(r"[^a-z0-9]", "", base.lower())
+        f = re.sub(r"[^a-z0-9]", "", forme.lower())
+        return f"{b}-{f}"
+    return dex_key
+
+
+def build_pokemon_catalog(
+    pokedex: dict[str, Any],
+    gen5_html: str,
+    shiny_html: str,
+) -> dict[str, Any]:
+    """Cross-join Showdown pokedex.json with static Gen-5 and Gen-5 shiny sprite directories."""
+    gen5_files = set(re.findall(r'href="\./([a-z0-9-]+\.png)"', gen5_html))
+    shiny_files = set(re.findall(r'href="\./([a-z0-9-]+\.png)"', shiny_html))
+
+    items: list[dict[str, Any]] = []
+    for dex_key, entry in pokedex.items():
+        num = int(entry.get("num", 0) or 0)
+        if num <= 0:
+            continue
+        sid = _to_pokemon_sprite_id(dex_key, entry)
+        fname = f"{sid}.png"
+        if fname not in gen5_files and f"{dex_key}.png" in gen5_files:
+            fname = f"{dex_key}.png"
+        if fname not in gen5_files:
+            continue
+
+        items.append(
+            {
+                "id": dex_key,
+                "name": entry.get("name", dex_key),
+                "num": num,
+                "types": entry.get("types", []),
+                "color": entry.get("color"),
+                "base_species": entry.get("baseSpecies"),
+                "forme": entry.get("forme"),
+                "sprite_file": fname,
+                "gen5_url": f"{SHOWDOWN_GEN5_SPRITES_URL}{fname}",
+                "shiny_url": f"{SHOWDOWN_GEN5_SHINY_URL}{fname}" if fname in shiny_files else None,
+            }
+        )
+
+    items.sort(key=lambda item: (item["num"], item["id"]))
+    return {
+        "source": [SHOWDOWN_POKEDEX_URL, SHOWDOWN_GEN5_SPRITES_URL],
+        "total_pokemon": len(items),
+        "pokemon": items,
+    }
+
+
 def sync_data(
     output_dir: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    """Fetch latest Showdown sprites and Smogon Custom Avatar sheet statistics."""
+    """Fetch latest Showdown trainer/Pokemon sprites and Smogon Custom Avatar sheet statistics."""
     target_dir = (output_dir or DATA_DIR).resolve()
     catalog_path = target_dir / "trainer_sprites_catalog.json"
+    pokemon_path = target_dir / "pokemon_catalog.json"
     stats_path = target_dir / "smogon_ca_stats.json"
 
     prev_catalog = (
         json.loads(catalog_path.read_text(encoding="utf-8")) if catalog_path.is_file() else {}
+    )
+    prev_pokemon = (
+        json.loads(pokemon_path.read_text(encoding="utf-8")) if pokemon_path.is_file() else {}
     )
     prev_stats = (
         json.loads(stats_path.read_text(encoding="utf-8")) if stats_path.is_file() else {}
@@ -230,6 +291,15 @@ def sync_data(
     if new_catalog["total_sprites"] < 100:
         raise RuntimeError(
             f"Unexpectedly low sprite count parsed ({new_catalog['total_sprites']}); aborting overwrite."
+        )
+
+    pokedex = json.loads(_fetch_text(SHOWDOWN_POKEDEX_URL))
+    gen5_html = _fetch_text(SHOWDOWN_GEN5_SPRITES_URL)
+    shiny_html = _fetch_text(SHOWDOWN_GEN5_SHINY_URL)
+    new_pokemon = build_pokemon_catalog(pokedex, gen5_html, shiny_html)
+    if new_pokemon["total_pokemon"] < 500:
+        raise RuntimeError(
+            f"Unexpectedly low Pokemon sprite count parsed ({new_pokemon['total_pokemon']}); aborting overwrite."
         )
 
     smogon_html = _fetch_text(SMOGON_CUSTOMS_URL)
@@ -271,16 +341,21 @@ def sync_data(
     if not dry_run:
         target_dir.mkdir(parents=True, exist_ok=True)
         catalog_path.write_text(json.dumps(new_catalog, indent=2) + "\n", encoding="utf-8")
+        pokemon_path.write_text(json.dumps(new_pokemon, indent=2) + "\n", encoding="utf-8")
         stats_path.write_text(json.dumps(new_stats, indent=2) + "\n", encoding="utf-8")
         load_catalog.cache_clear()
+        load_pokemon_catalog.cache_clear()
 
     return {
         "dry_run": dry_run,
         "catalog_path": str(catalog_path),
+        "pokemon_path": str(pokemon_path),
         "stats_path": str(stats_path),
         "sprites_before": prev_catalog.get("total_sprites", 0),
         "sprites_after": new_catalog["total_sprites"],
         "credited_after": new_catalog["credited_sprites"],
+        "pokemon_before": prev_pokemon.get("total_pokemon", 0),
+        "pokemon_after": new_pokemon["total_pokemon"],
         "added_sprites": added_ids,
         "removed_sprites": removed_ids,
         "smogon_rows_before": prev_stats.get("total_rows", 0),

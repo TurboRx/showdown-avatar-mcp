@@ -38,6 +38,6 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/trainer_sprites_catalog.json data/smogon_ca_stats.json
+          git add data/trainer_sprites_catalog.json data/pokemon_catalog.json data/smogon_ca_stats.json
           git commit -m "chore(data): auto-sync Showdown trainer sprites & Smogon CA stats"
           git push

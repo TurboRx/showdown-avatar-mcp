@@ -8,7 +8,12 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from .catalog import build_nano_banana_prompt, find_reference_sprites, load_rules
+from .catalog import (
+    build_nano_banana_prompt,
+    find_pokemon_sprites,
+    find_reference_sprites,
+    load_rules,
+)
 from .processor import finalize_showdown_avatar
 from .sync import sync_data
 from .validator import validate_showdown_avatar
@@ -48,6 +53,24 @@ def find_reference_sprites_tool(
         era=era,
         limit=limit,
         only_credited=only_credited,
+        download_dir=download_dir,
+    )
+
+
+@mcp.tool()
+def find_pokemon_sprites_tool(
+    query: str = "",
+    pokemon_type: str = "",
+    shiny: bool = False,
+    limit: int = 5,
+    download_dir: str | None = None,
+) -> dict[str, Any]:
+    """Search 1,350+ Showdown Pokedex species and Gen-5 sprites for trainer+Pokemon companions."""
+    return find_pokemon_sprites(
+        query=query,
+        pokemon_type=pokemon_type,
+        shiny=shiny,
+        limit=limit,
         download_dir=download_dir,
     )
 
@@ -116,6 +139,13 @@ def main() -> None:
     p_refs.add_argument("--limit", type=int, default=5)
     p_refs.add_argument("--download-dir", default=None)
 
+    p_poke = sub.add_parser("pokemon", help="Search Showdown Pokedex & Gen-5 companion Pokemon sprites")
+    p_poke.add_argument("query", nargs="?", default="", help="Pokemon name, dex #, type, or color")
+    p_poke.add_argument("--type", default="", help="Filter by Pokemon type (e.g. Ghost, Electric)")
+    p_poke.add_argument("--shiny", action="store_true", help="Use Gen-5 shiny sprites")
+    p_poke.add_argument("--limit", type=int, default=5)
+    p_poke.add_argument("--download-dir", default=None)
+
     p_fin = sub.add_parser("finalize", help="Post-process generated image into 80x80 Showdown PNG")
     p_fin.add_argument("input_path")
     p_fin.add_argument("output_path")
@@ -134,6 +164,8 @@ def main() -> None:
         print(json.dumps(build_nano_banana_prompt(args.description, num_refs=args.refs, include_companion=args.companion), indent=2))
     elif args.cmd == "refs":
         print(json.dumps(find_reference_sprites(args.query, era=args.era, limit=args.limit, download_dir=args.download_dir), indent=2))
+    elif args.cmd == "pokemon":
+        print(json.dumps(find_pokemon_sprites(args.query, pokemon_type=args.type, shiny=args.shiny, limit=args.limit, download_dir=args.download_dir), indent=2))
     elif args.cmd == "finalize":
         print(json.dumps(finalize_showdown_avatar(args.input_path, args.output_path, max_colors=args.max_colors, bottom_pad=args.bottom_pad, flip_horizontal=args.flip), indent=2))
     elif args.cmd == "validate":
