@@ -111,3 +111,28 @@ def test_mcp_server_registers_all_tools() -> None:
         "finalize_showdown_avatar_tool",
         "validate_showdown_avatar_tool",
     }.issubset(names)
+
+
+def test_quantization_preserves_contrast_and_clears_enclosed_chroma(tmp_path: Path) -> None:
+    """Ensure int32 distance avoids dark/yellow color flips and removes enclosed chroma holes."""
+    raw = tmp_path / "contrast_1024.png"
+    out = tmp_path / "contrast_80.png"
+    img = Image.new("RGBA", (1024, 1024), (255, 0, 255, 255))
+    draw = ImageDraw.Draw(img)
+    # Dark navy body + bright yellow jacket + small blue visor + 16+ shade variation
+    for i in range(18):
+        shade = 24 + i
+        draw.rectangle((360 + i * 2, 160, 660 - i * 2, 960), fill=(shade, shade + 4, shade + 18, 255))
+    draw.rectangle((400, 320, 620, 560), fill=(245, 210, 60, 255))
+    draw.rectangle((440, 220, 580, 265), fill=(70, 155, 220, 255))
+    # Enclosed magenta loop inside torso
+    draw.rectangle((480, 620, 540, 700), fill=(255, 0, 255, 255))
+    img.save(raw)
+
+    res = finalize_showdown_avatar(str(raw), str(out), max_colors=16, save_preview_4x=False)
+    assert res["validation"]["passed"] is True
+    arr = np.array(Image.open(out).convert("RGBA"))
+    # Bottom dark navy region stays dark navy (not overflow-flipped to bright yellow), enclosed hole (y~48..54) is transparent.
+    assert int(arr[65, 40, 0]) < 80
+    assert arr[65, 40, 3] == 255
+    assert int(np.sum(arr[47:56, 37:44, 3] == 0)) >= 4

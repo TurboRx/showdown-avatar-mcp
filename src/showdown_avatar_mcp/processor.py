@@ -13,15 +13,15 @@ from .validator import validate_showdown_avatar
 
 
 def _flood_fill_border_bg(rgba: np.ndarray, tolerance: int) -> np.ndarray:
-    """Make border-connected background pixels transparent when input has no alpha."""
+    """Make border-connected background pixels transparent and strip outer chroma fringe."""
     h, w, _ = rgba.shape
-    rgb = rgba[:, :, :3].astype(np.int16)
+    rgb = rgba[:, :, :3].astype(np.int32)
 
     corners = np.array(
-        [rgb[0, 0], rgb[0, w - 1], rgb[h - 1, 0], rgb[h - 1, w - 1]], dtype=np.int16
+        [rgb[0, 0], rgb[0, w - 1], rgb[h - 1, 0], rgb[h - 1, w - 1]], dtype=np.int32
     )
-    # Use corner (0,0) if corners agree roughly; fallback to median corner RGB.
     bg_rgb = np.median(corners, axis=0)
+    effective_tol = max(int(tolerance), 36)
 
     visited = np.zeros((h, w), dtype=bool)
     mask = np.zeros((h, w), dtype=bool)
@@ -31,8 +31,8 @@ def _flood_fill_border_bg(rgba: np.ndarray, tolerance: int) -> np.ndarray:
         if visited[y, x]:
             return
         visited[y, x] = True
-        diff = np.max(np.abs(rgb[y, x] - bg_rgb))
-        if diff <= tolerance and rgba[y, x, 3] > 0:
+        diff = int(np.max(np.abs(rgb[y, x] - bg_rgb)))
+        if diff <= effective_tol and rgba[y, x, 3] > 0:
             mask[y, x] = True
             q.append((y, x))
 
@@ -51,6 +51,38 @@ def _flood_fill_border_bg(rgba: np.ndarray, tolerance: int) -> np.ndarray:
 
     out = rgba.copy()
     out[mask, 3] = 0
+
+    # Also clear enclosed arm-gap / leg-gap holes when the background is a vivid chroma key (e.g. #FF00FF, #00FF00).
+    is_vivid_chroma = int(np.max(bg_rgb) - np.min(bg_rgb)) >= 120
+    if is_vivid_chroma:
+        chroma_holes = np.max(np.abs(rgb - bg_rgb), axis=2) <= effective_tol
+        out[chroma_holes, 3] = 0
+
+    # Strip proportional JPEG/anti-aliased chroma halo touching transparent borders without eroding dark purples.
+    is_magenta_bg = bg_rgb[0] >= 180 and bg_rgb[2] >= 180 and bg_rgb[1] <= 90
+    dist_bg = np.sqrt(np.sum((rgb - bg_rgb) ** 2, axis=2))
+    peel_passes = max(2, min(6, max(h, w) // 180))
+    for _ in range(peel_passes):
+        opaque = out[:, :, 3] > 0
+        up = np.zeros_like(opaque)
+        down = np.zeros_like(opaque)
+        left = np.zeros_like(opaque)
+        right = np.zeros_like(opaque)
+        up[1:, :] = opaque[:-1, :]
+        down[:-1, :] = opaque[1:, :]
+        left[:, 1:] = opaque[:, :-1]
+        right[:, :-1] = opaque[:, 1:]
+        border_px = opaque & ~(up & down & left & right)
+        spill = dist_bg <= 135
+        if is_magenta_bg:
+            magenta_halo = (
+                (rgb[:, :, 0] > rgb[:, :, 1] + 55)
+                & (rgb[:, :, 2] > rgb[:, :, 1] + 55)
+                & (rgb[:, :, 0] > 140)
+            )
+            spill = spill | magenta_halo
+        out[border_px & spill, 3] = 0
+
     return out
 
 
@@ -84,28 +116,41 @@ def _fit_to_80x80(
     bottom_pad: int = 1,
     flip_horizontal: bool = False,
 ) -> Image.Image:
-    """Tightly crop character, scale nearest-neighbor to Showdown proportions, center in 80x80."""
+    """Tightly crop character, downsample crisp pixel cells to Showdown proportions, center in 80x80."""
     ys, xs = np.where(rgba[:, :, 3] > 0)
     if len(xs) == 0:
         raise ValueError("No opaque foreground pixels found after background removal.")
 
-    crop = Image.fromarray(
-        rgba[int(ys.min()) : int(ys.max()) + 1, int(xs.min()) : int(xs.max()) + 1],
-        mode="RGBA",
-    )
+    crop_arr = rgba[int(ys.min()) : int(ys.max()) + 1, int(xs.min()) : int(xs.max()) + 1]
     if flip_horizontal:
-        crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        crop_arr = np.fliplr(crop_arr)
 
-    cw, ch = crop.size
+    ch, cw, _ = crop_arr.shape
     scale = min(target_max_w / cw, target_max_h / ch)
     new_w = max(1, min(80, round(cw * scale)))
     new_h = max(1, min(80 - bottom_pad, round(ch * scale)))
 
-    resized = crop.resize((new_w, new_h), resample=Image.Resampling.NEAREST)
-    # Re-binarize just in case and drop zero-alpha RGB noise.
-    arr = _clean_binary_alpha(np.array(resized), alpha_threshold=128)
-    resized = Image.fromarray(arr, mode="RGBA")
+    if cw > new_w * 1.5 and ch > new_h * 1.5:
+        # Cell-median downsampling removes JPEG/anti-aliasing noise cleanly while keeping sharp pixel blocks.
+        down_arr = np.zeros((new_h, new_w, 4), dtype=np.uint8)
+        for oy in range(new_h):
+            y0 = int(oy * ch / new_h)
+            y1 = max(y0 + 1, int((oy + 1) * ch / new_h))
+            for ox in range(new_w):
+                x0 = int(ox * cw / new_w)
+                x1 = max(x0 + 1, int((ox + 1) * cw / new_w))
+                cell = crop_arr[y0:y1, x0:x1]
+                cell_opaque = cell[:, :, 3] > 0
+                if float(np.mean(cell_opaque)) >= 0.45:
+                    down_arr[oy, ox, :3] = np.median(cell[cell_opaque, :3], axis=0).astype(np.uint8)
+                    down_arr[oy, ox, 3] = 255
+        arr = _clean_binary_alpha(down_arr, alpha_threshold=128)
+    else:
+        crop_im = Image.fromarray(crop_arr, mode="RGBA")
+        resized = crop_im.resize((new_w, new_h), resample=Image.Resampling.NEAREST)
+        arr = _clean_binary_alpha(np.array(resized), alpha_threshold=128)
 
+    resized = Image.fromarray(arr, mode="RGBA")
     canvas = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
     paste_x = max(0, (80 - new_w) // 2)
     paste_y = max(0, 80 - bottom_pad - new_h)
@@ -120,35 +165,42 @@ def _quantize_indexed_png(canvas_rgba: Image.Image, max_colors: int) -> Image.Im
     if not np.any(opaque_mask):
         return canvas_rgba
 
-    # Quantize RGB on an image with black-filled transparent regions, or sample opaque pixels cleanly.
-    rgb_img = Image.fromarray(arr[:, :, :3], mode="RGB")
     pal_count = max(2, min(255, int(max_colors)))
-    # Replace transparent pixels with an unused key or quantize only an opaque strip to build the palette.
-    opaque_pixels = arr[opaque_mask, :3]
-    unique_rgb = np.unique(opaque_pixels, axis=0)
+    opaque_pixels = arr[opaque_mask, :3].astype(np.int32)
+    unique_rgb, counts = np.unique(opaque_pixels, axis=0, return_counts=True)
 
     if len(unique_rgb) <= pal_count:
         palette_colors = [tuple(int(c) for c in row) for row in unique_rgb]
     else:
-        strip = Image.fromarray(opaque_pixels.reshape(1, len(opaque_pixels), 3), mode="RGB")
-        q_strip = strip.quantize(colors=pal_count, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        raw_pal = q_strip.getpalette() or []
-        used = sorted(set(q_strip.getdata()))
-        palette_colors = [
-            (raw_pal[idx * 3], raw_pal[idx * 3 + 1], raw_pal[idx * 3 + 2])
-            for idx in used
-            if idx * 3 + 2 < len(raw_pal)
-        ]
+        # Weighted farthest-point initialization + weighted k-means preserves small bright accents (eyes, visors, sparks).
+        chosen = [int(np.argmax(counts))]
+        min_d2 = np.sum((unique_rgb - unique_rgb[chosen[0]]) ** 2, axis=1).astype(np.float64)
+        weights = 1.0 + np.log1p(counts)
+        for _ in range(pal_count - 1):
+            idx = int(np.argmax(min_d2 * weights))
+            chosen.append(idx)
+            d2 = np.sum((unique_rgb - unique_rgb[idx]) ** 2, axis=1).astype(np.float64)
+            min_d2 = np.minimum(min_d2, d2)
 
-    # Map every opaque pixel to nearest palette color (crisp, zero dithering).
-    pal_arr = np.array(palette_colors, dtype=np.int16)  # (K, 3)
+        centers = unique_rgb[chosen].astype(np.float64)
+        for _ in range(4):
+            d2_all = np.sum((unique_rgb[:, None, :] - centers[None, :, :]) ** 2, axis=2)
+            assign = np.argmin(d2_all, axis=1)
+            for k in range(len(centers)):
+                sel = assign == k
+                if np.any(sel):
+                    w_k = counts[sel, None]
+                    centers[k] = np.sum(unique_rgb[sel] * w_k, axis=0) / np.sum(w_k)
+        pal_unique = np.unique(np.clip(np.round(centers), 0, 255).astype(np.int32), axis=0)
+        palette_colors = [tuple(int(c) for c in row) for row in pal_unique]
+
+    # Map every opaque pixel to nearest palette color using int32 (avoids int16 squared-distance overflow).
+    pal_arr = np.array(palette_colors, dtype=np.int32)
     h, w, _ = arr.shape
     indexed = np.zeros((h, w), dtype=np.uint8)  # 0 reserved for transparent
-    if np.any(opaque_mask):
-        pts = arr[opaque_mask, :3].astype(np.int16)  # (N, 3)
-        dists = np.sum((pts[:, None, :] - pal_arr[None, :, :]) ** 2, axis=2)
-        nearest_idx = np.argmin(dists, axis=1) + 1
-        indexed[opaque_mask] = nearest_idx.astype(np.uint8)
+    dists = np.sum((opaque_pixels[:, None, :] - pal_arr[None, :, :]) ** 2, axis=2)
+    nearest_idx = np.argmin(dists, axis=1) + 1
+    indexed[opaque_mask] = nearest_idx.astype(np.uint8)
 
     out_p = Image.fromarray(indexed, mode="P")
     flat_palette = [0, 0, 0]  # index 0 = transparent

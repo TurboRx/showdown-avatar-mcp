@@ -9,6 +9,16 @@ Image generation models output smooth `1K/2K` artwork with anti-aliasing, mixed 
 - **1px selective outlining (`sel-out`)** and **top-left light source** (no pillow shading, no banding, no floor/ground line)
 - **Compact palette:** median **`15–19` colors** (`max 16` ideal Gen-5, `<= 32` QC limit), character median height **`74 px`**, bottom padding **`1 px`**
 
+## Live Examples (`examples/`)
+Real `1024x1024` AI outputs converted to exact `80x80` Showdown PNGs (`PASS_GEN5_CLEAN`):
+
+| Example | Raw (`1024x1024`) | 4x Preview (`320x320`) | Final (`80x80`) |
+|---|---|---|---|
+| **Electric Ace** | <img src="examples/electric_ace_raw.jpg" width="140"/> | <img src="examples/electric_ace_80x80_preview_4x.png" width="140"/> | ![80x80](examples/electric_ace_80x80.png) |
+| **Hex Researcher** | <img src="examples/hex_researcher_raw.jpg" width="140"/> | <img src="examples/hex_researcher_80x80_preview_4x.png" width="140"/> | ![80x80](examples/hex_researcher_80x80.png) |
+
+See [examples/README.md](examples/README.md) for full CLI commands and QC metrics.
+
 ## Dataset & Research Included (`research/`)
 - `research/smogon_rules.json` & `research/smogon_guidelines.md`: Machine-readable Smogon Custom Avatar Quality Guidelines and measurements across 81 official Showdown sprites.
 - `research/trainer_sprites_catalog.json`: Metadata & URLs for **1,500** public Showdown trainer sprites (`850` artist-credited, `238` recent) without redistributing copyrighted PNGs.

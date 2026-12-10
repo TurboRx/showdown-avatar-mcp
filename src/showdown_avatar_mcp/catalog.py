@@ -12,11 +12,52 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESEARCH_DIR = REPO_ROOT / "research"
 
+STOPWORDS = frozenset(
+    {
+        "in",
+        "an",
+        "the",
+        "and",
+        "or",
+        "with",
+        "of",
+        "to",
+        "for",
+        "on",
+        "at",
+        "by",
+        "as",
+        "from",
+        "into",
+        "wearing",
+        "holding",
+        "type",
+        "trainer",
+        "custom",
+        "avatar",
+        "sprite",
+    }
+)
+
 # Map common character concepts to real Pokemon Showdown trainer sprite IDs.
 ARCHETYPE_SYNONYMS: dict[str, tuple[str, ...]] = {
     "hoodie": ("hilbert", "nate", "hugh", "grimsley", "guzma", "gladion"),
     "cyberpunk": ("colress", "elesa", "teamstar", "penny", "mira", "n"),
     "neon": ("elesa", "roxie", "piers", "marnie", "iono"),
+    "electric": ("elesa", "volkner", "clemont", "wattson", "lt-surge", "iono"),
+    "fire": ("flannery", "chili", "malva", "kiawe", "kabu", "blaine"),
+    "water": ("marlon", "misty", "crasherwake", "wallace", "nessa", "lana"),
+    "grass": ("erika", "gardenia", "cilan", "mallow", "milo", "brassius"),
+    "ice": ("brycen", "candice", "pryce", "wulfric", "melony", "grusha"),
+    "dragon": ("iris", "drayden", "lance", "clair", "zinnia", "raihan"),
+    "steel": ("jasmine", "byron", "wikstrom", "molayne", "peony", "poppy"),
+    "poison": ("koga", "janine", "roxie", "plumeria", "klara", "atticus"),
+    "psychic": ("sabrina", "caitlin", "tate", "liza", "olympia", "tulip"),
+    "fairy": ("valerie", "opal", "bede", "mina", "ortega"),
+    "fighting": ("marshal", "maylene", "brawly", "bea", "korrina", "eri"),
+    "rock": ("roark", "brock", "roxanne", "grant", "olivia", "gordie"),
+    "bug": ("burgh", "bugsy", "aaron", "viola", "guzma", "katy"),
+    "flying": ("skyla", "falkner", "winona", "kahili", "larry"),
     "ninja": ("ninjaboy", "koga", "janine", "attila", "shadowtriad"),
     "wizard": ("psychic", "hexmaniac", "fantina", "olympia", "shauntal"),
     "mage": ("psychic", "hexmaniac", "caitlin", "sabrina"),
@@ -25,6 +66,8 @@ ARCHETYPE_SYNONYMS: dict[str, tuple[str, ...]] = {
     "dark": ("grimsley", "piers", "marnie", "n", "nanu", "sidney"),
     "knight": ("wikstrom", "lance", "steven", "siebold", "cynthia"),
     "scientist": ("scientist", "colress", "faba", "burnet", "arven"),
+    "researcher": ("colress", "burnet", "faba", "scientist", "juniper"),
+    "leader": ("elesa", "skyla", "burgh", "clay", "chilis", "volkner"),
     "cool": ("acetrainer", "red", "blue", "steven", "n", "cynthia", "hilbert"),
     "girl": ("hilda", "rosa", "dawn", "may", "serena", "acetrainerf", "skyla"),
     "boy": ("hilbert", "nate", "red", "lucas", "brendan", "acetrainer", "youngster"),
@@ -32,6 +75,9 @@ ARCHETYPE_SYNONYMS: dict[str, tuple[str, ...]] = {
     "hat": ("hilbert", "hilda", "n", "red", "leaf", "rosa", "lyra"),
     "suit": ("grimsley", "giovanni", "larry", "steven", "colress"),
     "coat": ("cynthia", "steven", "colress", "lance", "n", "looker"),
+    "jacket": ("hilbert", "nate", "hugh", "chilis", "leon"),
+    "goggles": ("elesa", "brendan", "may", "colress", "hilbert"),
+    "glasses": ("shauntal", "chilis", "colress", "caitlin", "penny"),
     "sunglasses": ("grimsley", "kukui", "guzma", "giovanni"),
     "music": ("roxie", "piers", "ryme", "miku"),
     "pokemon": ("iris", "n", "red", "cynthia", "steven", "acerola"),
@@ -64,7 +110,11 @@ def find_reference_sprites(
     """Rank and optionally download official Showdown trainer sprites as style references."""
     catalog = load_catalog()
     sprites: list[dict[str, Any]] = catalog["sprites"]
-    tokens = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) >= 2]
+    tokens = [
+        t
+        for t in re.findall(r"[a-z0-9]+", query.lower())
+        if (len(t) >= 3 or t == "n") and t not in STOPWORDS
+    ]
 
     boosted_ids: set[str] = set()
     for tok in tokens:
