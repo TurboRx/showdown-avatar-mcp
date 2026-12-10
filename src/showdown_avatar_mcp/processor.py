@@ -245,7 +245,7 @@ def finalize_showdown_avatar(
     rgba = _clean_binary_alpha(rgba, alpha_threshold=alpha_threshold)
     canvas_rgba = _fit_to_80x80(
         rgba,
-        target_max_w=72,
+        target_max_w=76,
         target_max_h=74,
         bottom_pad=bottom_pad,
         flip_horizontal=flip_horizontal,

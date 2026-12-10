@@ -320,16 +320,16 @@ def build_nano_banana_prompt(
         companion_clause = (
             f" MULTI-AVATAR COMPOSITION (1 Trainer + {len(companion_specs)} Pokémon): include "
             f"{', '.join(companion_labels)} {placement_text} in matching Gen 5 pixel-art style. "
-            "Keep clean silhouette separation between the central human trainer and every Pokémon so all "
-            "characters remain clearly readable together inside the single 80x80 frame."
+            "Overlap companions tightly around the full-height trainer (never leave wide empty gaps "
+            "or far-outstretched limbs that shrink height) so all figures remain crisp inside 80x80."
         )
         target_colors = 20
     elif len(companion_specs) == 1:
         avatar_mode = "trainer_companion"
         companion_clause = (
             f" Include companion Pokémon {companion_labels[0]} {placement_text} in matching "
-            "Gen 5 pixel-art style; the human trainer remains a primary focal subject (never an unmodified "
-            "standalone Pokemon) and both fit cleanly inside the 80x80 frame sharing a unified palette."
+            "Gen 5 pixel-art style; overlap tightly beside/behind the full-height trainer so combined width "
+            "stays narrower than height (~58-70px wide x 74px tall) and trainer's face stays sharp and full-size."
         )
         target_colors = tech["target_palette_colors"]["ideal_gen5_max"]
     else:
@@ -338,8 +338,8 @@ def build_nano_banana_prompt(
         target_colors = tech["target_palette_colors"]["ideal_gen5_max"]
 
     width_note = (
-        "wider balanced framing up to ~74px wide and ~74px tall"
-        if avatar_mode == "multi_avatar"
+        "compact tall composition (height >= width, ~68-76px wide x ~74px tall)"
+        if avatar_mode != "solo_trainer"
         else "character occupies ~74 out of 80 virtual grid rows"
     )
 
