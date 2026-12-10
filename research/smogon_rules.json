@@ -1,0 +1,56 @@
+{
+  "source": [
+    "Smogon Pok\u00e9mon Showdown Custom Avatar Quality Guidelines (Smeargle's Studio / Smeargle's Laptop)",
+    "https://www.smogon.com/smeargle/customs/",
+    "https://play.pokemonshowdown.com/sprites/trainers/"
+  ],
+  "technical_spec": {
+    "width": 80,
+    "height": 80,
+    "format": "PNG",
+    "transparency": "binary alpha (0 or 255 only; zero anti-aliasing / zero semi-transparent edges)",
+    "scaling_rule": "nearest-neighbor only (no bilinear/bicubic/lanczos smoothing, no mixels)",
+    "target_palette_colors": {
+      "ideal_gen5_max": 16,
+      "qc_acceptable_max": 32
+    }
+  },
+  "empirical_benchmarks_100_sprites": {
+    "sprites_analyzed": 81,
+    "dimensions": [
+      [
+        80,
+        80
+      ]
+    ],
+    "colors_min": 7,
+    "colors_median": 19,
+    "colors_max": 65,
+    "bbox_w_median": 39,
+    "bbox_h_median": 74,
+    "top_pad_median": 5,
+    "bottom_pad_median": 1,
+    "semi_alpha_zero_pct": 100.0
+  },
+  "composition_and_pose": {
+    "facing_direction": "left (character looks/faces left to face opponent in Showdown battle)",
+    "perspective_angle": "3/4 angle (never strict flat front-facing or strict side profile)",
+    "subject_rule": "cannot be only an unmodified standalone Pokemon; must include trainer/humanoid or distinct custom clothing/accessories",
+    "ground_and_background": "no floor, ground line, shadow ellipse, or cluttered background effects",
+    "target_framing": "bbox height ~55-76 px, width ~30-60 px, bottom padding 0-4 px, top padding 2-12 px"
+  },
+  "pixel_art_style_rules": {
+    "style": "Generation V (Pokemon Black 2 / White 2) trainer sprite style",
+    "outlines": "strictly 1px thick; selective outlining (sel-out) using darker shades of the filled color, pure black used only in deep shadows/layer separations",
+    "shading": "max 4 shades per color family (highlight, base, shadow, dark outline); single consistent top-left light source",
+    "anti_patterns_forbidden": [
+      "pillow shading",
+      "banding",
+      "mixels (mixed pixel grid sizes)",
+      "pure black full outline",
+      "stray pixels",
+      "semi-transparent border pixels"
+    ]
+  },
+  "smogon_policy_note": "Smogon official custom avatar submissions prohibit AI-generated art and require human spriter credits + QC approval; this spec is for private servers, indie fangames, and AI tooling research."
+}

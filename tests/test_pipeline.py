@@ -1,0 +1,113 @@
+"""Unit and pipeline tests for showdown-avatar-mcp."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from showdown_avatar_mcp.catalog import (
+    build_nano_banana_prompt,
+    find_reference_sprites,
+    load_rules,
+)
+from showdown_avatar_mcp.processor import finalize_showdown_avatar
+from showdown_avatar_mcp.server import mcp
+from showdown_avatar_mcp.validator import validate_showdown_avatar
+
+
+def _make_synthetic_highres_sprite(path: Path, transparent: bool = False) -> None:
+    """Create a 1024x1024 synthetic character with gradients and anti-aliasing."""
+    bg = (255, 0, 255, 0) if transparent else (255, 0, 255, 255)
+    img = Image.new("RGBA", (1024, 1024), bg)
+    draw = ImageDraw.Draw(img)
+    # Head, torso, legs, cap, and dark-tinted outline
+    draw.ellipse((360, 120, 660, 420), fill=(245, 200, 165, 255), outline=(40, 24, 24, 255), width=14)
+    draw.rectangle((340, 410, 680, 740), fill=(45, 95, 200, 255), outline=(20, 35, 75, 255), width=14)
+    draw.rectangle((370, 730, 480, 960), fill=(60, 65, 85, 255), outline=(20, 20, 30, 255), width=12)
+    draw.rectangle((540, 730, 650, 960), fill=(60, 65, 85, 255), outline=(20, 20, 30, 255), width=12)
+    # Add semi-transparent edge pixels to verify binary alpha cleanup
+    arr = np.array(img)
+    arr[120:130, 500:520, 3] = 90
+    Image.fromarray(arr, mode="RGBA").save(path)
+
+
+def test_rules_and_catalog_loaded() -> None:
+    rules = load_rules()
+    assert rules["technical_spec"]["width"] == 80
+    assert rules["technical_spec"]["height"] == 80
+
+    refs = find_reference_sprites("hoodie cyberpunk gengar", limit=5)
+    assert refs["catalog_total"] == 1500
+    assert refs["count"] == 5
+    assert all(r["url"].endswith(".png") for r in refs["references"])
+
+
+def test_prompt_builder_enforces_smogon_constraints() -> None:
+    res = build_nano_banana_prompt(
+        "trainer in dark jacket",
+        include_companion="haunter",
+        num_refs=3,
+    )
+    assert "facing LEFT" in res["prompt"]
+    assert "3/4" in res["prompt"]
+    assert "NO ground line" in res["prompt"]
+    assert len(res["reference_sprites"]) == 3
+
+
+def test_finalize_chroma_background_and_validate(tmp_path: Path) -> None:
+    raw = tmp_path / "raw_1024.png"
+    out = tmp_path / "avatar_80.png"
+    _make_synthetic_highres_sprite(raw, transparent=False)
+
+    res = finalize_showdown_avatar(str(raw), str(out), max_colors=16, bottom_pad=1)
+    assert res["background_auto_removed"] is True
+    assert Path(res["preview_4x_path"]).is_file()
+
+    val = res["validation"]
+    assert val["passed"] is True
+    assert val["metrics"]["width"] == 80
+    assert val["metrics"]["height"] == 80
+    assert val["metrics"]["semi_alpha_pixels"] == 0
+    assert val["metrics"]["unique_colors"] <= 16
+    assert val["metrics"]["bottom_pad_px"] == 1
+
+
+def test_finalize_transparent_and_flip(tmp_path: Path) -> None:
+    raw = tmp_path / "raw_alpha.png"
+    out = tmp_path / "avatar_flipped.png"
+    _make_synthetic_highres_sprite(raw, transparent=True)
+
+    res = finalize_showdown_avatar(
+        str(raw), str(out), max_colors=16, flip_horizontal=True, save_preview_4x=False
+    )
+    assert res["background_auto_removed"] is False
+    assert res["flipped_horizontal"] is True
+    assert res["preview_4x_path"] is None
+    assert res["validation"]["passed"] is True
+
+
+def test_validator_rejects_bad_dimensions_and_blur(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.png"
+    img = Image.new("RGBA", (120, 120), (255, 0, 0, 120))
+    img.save(bad)
+
+    val = validate_showdown_avatar(str(bad))
+    assert val["passed"] is False
+    assert val["qc_grade"] == "FAIL"
+    assert any("80x80" in msg for msg in val["failures"])
+    assert any("semi-transparent" in msg for msg in val["failures"])
+
+
+def test_mcp_server_registers_all_tools() -> None:
+    tools = asyncio.run(mcp.list_tools())
+    names = {t.name for t in tools}
+    assert {
+        "get_smogon_avatar_rules",
+        "find_reference_sprites_tool",
+        "build_nano_banana_prompt_tool",
+        "finalize_showdown_avatar_tool",
+        "validate_showdown_avatar_tool",
+    }.issubset(names)
