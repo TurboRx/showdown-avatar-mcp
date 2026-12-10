@@ -11,56 +11,60 @@
   "total_rows": 8381,
   "top_artists": [
     [
-      "Brumirage",
-      252
+      "Clem",
+      320
     ],
     [
-      "Clem",
-      243
+      "Brumirage",
+      282
+    ],
+    [
+      "???",
+      223
     ],
     [
       "sharpclaw",
-      127
+      151
     ],
     [
       "RADU",
-      118
+      140
     ],
     [
       "Turtleye_",
-      85
+      102
     ],
     [
       "deetah",
-      83
-    ],
-    [
-      "shiloh",
-      56
+      99
     ],
     [
       "Kalalokki",
-      55
+      65
+    ],
+    [
+      "shiloh",
+      58
     ],
     [
       "Irpachuza",
-      51
-    ],
-    [
-      "Horo",
-      48
-    ],
-    [
-      "emillight",
-      46
+      54
     ],
     [
       "Grapo",
-      43
+      52
+    ],
+    [
+      "Horo",
+      51
+    ],
+    [
+      "emillight",
+      47
     ],
     [
       "ZacWeavile",
-      33
+      39
     ],
     [
       "Flamibane",
@@ -68,7 +72,11 @@
     ],
     [
       "Sunfished",
-      23
+      24
+    ],
+    [
+      "Altthiel",
+      24
     ],
     [
       "HSBT",
@@ -79,25 +87,17 @@
       18
     ],
     [
-      "Modeling Clay",
-      16
-    ],
-    [
-      "pisxel",
-      13
-    ],
-    [
-      "Amaluna",
-      12
+      "Cassiopeia",
+      17
     ]
   ],
   "creation_types_personal_and_indexed": {
-    "Small Mod": 110,
-    "No Edits": 59,
-    "Alteration to One Sprite": 45,
-    "From Scratch": 43,
-    "Recolor": 37,
-    "Fusion / Alteration to Both Sprites": 9
+    "From Scratch": 1085,
+    "Recolor": 276,
+    "Small Mod": 244,
+    "Alteration to One Sprite": 185,
+    "No Edits": 177,
+    "Fusion / Alteration to Both Sprites": 88
   },
   "pubhtml_sheet_img_count": 1289,
   "pubhtml_sheet_img_sample": [
