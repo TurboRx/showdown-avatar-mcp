@@ -10,7 +10,7 @@ Use this skill whenever the user wants to design, generate, resize, or validate 
 ## Workflow
 
 1. **Fetch Smogon rules & references first:**
-   - Call `build_nano_banana_prompt_tool` with the user's `character_description` (and optional `include_companion`, e.g. `"gengar"` or `"shiny pikachu"`).
+   - Call `build_nano_banana_prompt_tool` with the user's `character_description`, optional `include_companion` (`"gengar"`, `"custom shadow dragon"`, or comma-separated `"lucario, mimikyu, shiny umbreon"` for multi-avatars), and `companion_side` (`"auto"`, `"left"`, `"right"`, `"flanking"`).
    - Optionally call `find_reference_sprites_tool(..., download_dir="/tmp/ps-refs")` to save 3–5 matching official Gen-5 trainer sprites, and `find_pokemon_sprites_tool(..., download_dir="/tmp/ps-refs")` when adding a companion Pokémon so your image generator uses authentic Gen-5 sprites for both.
 
 2. **Generate at 1K (`1024x1024`) with Nano Banana 3:**
@@ -18,7 +18,7 @@ Use this skill whenever the user wants to design, generate, resize, or validate 
    - Never ask an image model for direct tiny blurry `80x80` raster outputs without post-processing.
 
 3. **Finalize to exact `80x80` Showdown PNG:**
-   - Call `finalize_showdown_avatar_tool(input_path, output_path, max_colors=16, bottom_pad=1)`.
+   - Call `finalize_showdown_avatar_tool(input_path, output_path, max_colors=16, bottom_pad=1)` (`max_colors=20..24` works well for multi-avatars with 3+ characters while staying under the 32-color QC cap).
    - If the character accidentally faces RIGHT instead of LEFT, re-run with `flip_horizontal=True`.
 
 4. **Check QC Validation & Preview:**

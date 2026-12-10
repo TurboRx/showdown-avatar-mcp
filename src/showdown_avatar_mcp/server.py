@@ -82,14 +82,16 @@ def build_nano_banana_prompt_tool(
     style_era: str = "gen5",
     num_refs: int = 4,
     include_companion: str = "",
+    companion_side: str = "auto",
 ) -> dict[str, Any]:
-    """Build a Smogon-compliant Nano Banana 3 prompt and pick matching official trainer references."""
+    """Build a Smogon-compliant prompt for solo, Trainer+Pokemon, or multi-avatar (1 trainer + N Pokemon)."""
     return build_nano_banana_prompt(
         character_description=character_description,
         pose_hint=pose_hint,
         style_era=style_era,
         num_refs=num_refs,
         include_companion=include_companion,
+        companion_side=companion_side,
     )
 
 
@@ -130,7 +132,8 @@ def main() -> None:
 
     p_prompt = sub.add_parser("prompt", help="Build a Nano Banana 3 prompt + reference pack")
     p_prompt.add_argument("description", help="Character description")
-    p_prompt.add_argument("--companion", default="", help="Optional companion/prop")
+    p_prompt.add_argument("--companion", default="", help="Companion Pokemon (comma-separated for multi-avatar)")
+    p_prompt.add_argument("--companion-side", default="auto", choices=("auto", "left", "right", "flanking"), help="Companion placement")
     p_prompt.add_argument("--refs", type=int, default=4, help="Number of reference sprites")
 
     p_refs = sub.add_parser("refs", help="Search official Showdown trainer references")
@@ -161,7 +164,7 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.cmd == "prompt":
-        print(json.dumps(build_nano_banana_prompt(args.description, num_refs=args.refs, include_companion=args.companion), indent=2))
+        print(json.dumps(build_nano_banana_prompt(args.description, num_refs=args.refs, include_companion=args.companion, companion_side=args.companion_side), indent=2))
     elif args.cmd == "refs":
         print(json.dumps(find_reference_sprites(args.query, era=args.era, limit=args.limit, download_dir=args.download_dir), indent=2))
     elif args.cmd == "pokemon":

@@ -264,34 +264,84 @@ def find_pokemon_sprites(
     }
 
 
+def _parse_companion_entries(include_companion: str) -> list[str]:
+    """Split comma/plus/ampersand-separated companion Pokemon specifications."""
+    raw_parts = re.split(r"[,+&;]|\band\b", include_companion.strip(), flags=re.IGNORECASE)
+    return [part.strip() for part in raw_parts if part.strip()]
+
+
 def build_nano_banana_prompt(
     character_description: str,
     pose_hint: str = "standing in a 3/4 view facing LEFT",
     style_era: str = "gen5",
     num_refs: int = 4,
     include_companion: str = "",
+    companion_side: str = "auto",
 ) -> dict[str, Any]:
-    """Build a Smogon-compliant Nano Banana 3 prompt plus matching trainer & Pokemon references."""
+    """Build a Smogon-compliant Nano Banana 3 prompt for solo, Trainer+Pokemon, or multi-avatar sprites."""
     era_filter = "gen5_or_standard" if style_era.lower() in ("gen5", "bw", "bw2") else "all"
     ref_query = f"{character_description} {include_companion}".strip()
     refs = find_reference_sprites(query=ref_query, era=era_filter, limit=num_refs)
     rules = load_rules()
     tech = rules["technical_spec"]
 
-    companion_text = include_companion.strip()
+    companion_specs = _parse_companion_entries(include_companion) if include_companion.strip() else []
     companion_matches: list[dict[str, Any]] = []
-    companion_clause = ""
-    if companion_text:
-        is_shiny = "shiny" in companion_text.lower()
-        poke_res = find_pokemon_sprites(query=companion_text, shiny=is_shiny, limit=2)
-        companion_matches = poke_res["pokemon"]
-        species_label = companion_matches[0]["name"] if companion_matches else companion_text
-        shiny_note = " (shiny coloration)" if is_shiny else ""
+    companion_labels: list[str] = []
+
+    for spec in companion_specs[:4]:
+        is_shiny = "shiny" in spec.lower()
+        is_custom = "custom" in spec.lower()
+        poke_res = find_pokemon_sprites(query=spec, shiny=is_shiny, limit=1)
+        if poke_res["pokemon"]:
+            mon = poke_res["pokemon"][0]
+            companion_matches.append(mon)
+            if is_custom:
+                companion_labels.append(spec)
+            else:
+                companion_labels.append(
+                    f"{mon['name']} (shiny coloration)" if is_shiny else mon["name"]
+                )
+        else:
+            companion_labels.append(spec)
+
+    side = companion_side.strip().lower()
+    if side == "left":
+        placement_text = "positioned prominently on the LEFT side beside the trainer, both facing LEFT"
+    elif side == "right":
+        placement_text = "positioned beside/behind on the RIGHT side of the trainer"
+    elif side == "flanking" or len(companion_specs) >= 2:
+        placement_text = "arranged in a balanced left/right/shoulder multi-avatar formation around the trainer"
+    else:
+        placement_text = "beside/behind the trainer"
+
+    if len(companion_specs) >= 2:
+        avatar_mode = "multi_avatar"
         companion_clause = (
-            f" Include companion Pokémon {species_label}{shiny_note} beside/behind the trainer in matching "
-            "Gen 5 pixel-art style; the human trainer remains the primary focal subject (never an unmodified "
-            "standalone Pokemon) and both fit cleanly inside the 80x80 frame sharing the 15-color palette."
+            f" MULTI-AVATAR COMPOSITION (1 Trainer + {len(companion_specs)} Pokémon): include "
+            f"{', '.join(companion_labels)} {placement_text} in matching Gen 5 pixel-art style. "
+            "Keep clean silhouette separation between the central human trainer and every Pokémon so all "
+            "characters remain clearly readable together inside the single 80x80 frame."
         )
+        target_colors = 20
+    elif len(companion_specs) == 1:
+        avatar_mode = "trainer_companion"
+        companion_clause = (
+            f" Include companion Pokémon {companion_labels[0]} {placement_text} in matching "
+            "Gen 5 pixel-art style; the human trainer remains a primary focal subject (never an unmodified "
+            "standalone Pokemon) and both fit cleanly inside the 80x80 frame sharing a unified palette."
+        )
+        target_colors = tech["target_palette_colors"]["ideal_gen5_max"]
+    else:
+        avatar_mode = "solo_trainer"
+        companion_clause = ""
+        target_colors = tech["target_palette_colors"]["ideal_gen5_max"]
+
+    width_note = (
+        "wider balanced framing up to ~74px wide and ~74px tall"
+        if avatar_mode == "multi_avatar"
+        else "character occupies ~74 out of 80 virtual grid rows"
+    )
 
     prompt = (
         "Single full-body Pokemon Showdown custom trainer avatar sprite on a completely flat, solid, "
@@ -299,13 +349,13 @@ def build_nano_banana_prompt(
         "Pokemon Gen 5 (Black 2 / White 2) Nintendo DS pixel-art trainer sprites.\n\n"
         f"SUBJECT: {character_description.strip()}.{companion_clause}\n"
         f"POSE & FRAMING: {pose_hint.strip()}, viewed at a 3/4 isometric angle, facing LEFT "
-        "(looking toward the left side of the image as in Pokemon Showdown battles). Centered horizontally, "
-        "character occupies ~74 out of 80 virtual grid rows with feet touching near the bottom row (1px bottom margin) "
-        "and ~5px top margin so hair/hat are never clipped.\n"
+        f"(looking toward the left side of the image as in Pokemon Showdown battles). Centered horizontally, "
+        f"{width_note} with feet touching near the bottom row (1px bottom margin) "
+        "and ~5px top margin so hair/hat/horns are never clipped.\n"
         "STRICT PIXEL-ART CONSTRAINTS:\n"
         "- Render on a strict, uniform 80x80 virtual pixel grid (square crisp pixels, NO mixels, NO smooth gradients, NO anti-aliasing).\n"
         "- Strict 1-pixel outlines using selective outlining (sel-out): dark colored shades of each region; use pure black ONLY in deepest shadows or overlapping folds.\n"
-        "- Limited 15-color palette (max 3-4 shades per color family: highlight, base, shadow, dark outline) with single consistent TOP-LEFT light source.\n"
+        f"- Limited {target_colors}-color palette (max 3-4 shades per color family: highlight, base, shadow, dark outline) with single consistent TOP-LEFT light source.\n"
         "- Clean cel-shading only (NO pillow shading, NO color banding, NO dithering blur).\n"
         "- NO ground line, NO floor shadow, NO platform, NO pedestal, NO text, NO borders, NO background effects."
     )
@@ -317,11 +367,14 @@ def build_nano_banana_prompt(
     )
 
     ref_urls = [r["url"] for r in refs["references"]]
-    for mon in companion_matches[:1]:
-        if mon.get("selected_url"):
-            ref_urls.append(mon["selected_url"])
+    for mon in companion_matches:
+        url = mon.get("selected_url")
+        if url and url not in ref_urls:
+            ref_urls.append(url)
 
     return {
+        "avatar_mode": avatar_mode,
+        "companion_side": side,
         "prompt": prompt,
         "negative_prompt": negative_prompt,
         "generation_settings": {
@@ -336,7 +389,7 @@ def build_nano_banana_prompt(
         "companion_pokemon": companion_matches,
         "post_process_targets": {
             "size": f"{tech['width']}x{tech['height']}",
-            "max_colors": tech["target_palette_colors"]["ideal_gen5_max"],
+            "max_colors": target_colors,
             "bottom_pad_px": 1,
         },
     }

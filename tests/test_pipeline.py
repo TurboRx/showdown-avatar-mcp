@@ -140,6 +140,28 @@ def test_pokemon_catalog_and_trainer_plus_companion_prompt() -> None:
     )
     assert "Pikachu" in shiny_prompt["prompt"]
     assert "shiny coloration" in shiny_prompt["prompt"]
+    assert shiny_prompt["avatar_mode"] == "trainer_companion"
+
+    multi_prompt = build_nano_banana_prompt(
+        "champion trainer",
+        include_companion="lucario, mimikyu, shiny umbreon",
+        companion_side="flanking",
+    )
+    assert multi_prompt["avatar_mode"] == "multi_avatar"
+    assert [m["id"] for m in multi_prompt["companion_pokemon"]] == ["lucario", "mimikyu", "umbreon"]
+    assert "MULTI-AVATAR COMPOSITION (1 Trainer + 3" in multi_prompt["prompt"]
+    assert any(
+        u.endswith("/sprites/gen5-shiny/umbreon.png")
+        for u in multi_prompt["generation_settings"]["reference_image_urls"]
+    )
+
+    left_custom = build_nano_banana_prompt(
+        "grand champion in black crimson cape",
+        include_companion="custom shadow dragon",
+        companion_side="left",
+    )
+    assert "LEFT side" in left_custom["prompt"]
+    assert "custom shadow dragon" in left_custom["prompt"]
 
 
 def test_quantization_preserves_contrast_and_clears_enclosed_chroma(tmp_path: Path) -> None:

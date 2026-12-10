@@ -89,3 +89,53 @@ showdown-avatar-mcp validate examples/trainer_gengar_80x80.png
 - `unique_colors`: `16`
 - `bbox`: `49x74` (`top_pad_px: 5`, `bottom_pad_px: 1`)
 - `stray_pixels`: `0`, `pure_black_pct`: `0.0%`
+
+---
+
+## Example 4: Dragon Sovereign + Custom Shadow Dragon (`--companion-side left`)
+
+### Prompt, Finalize & Validate Commands
+```bash
+showdown-avatar-mcp prompt \
+  "powerful grand champion in black and crimson armored battle cape with white spiked hair" \
+  --companion "custom obsidian crimson dragon" --companion-side left
+showdown-avatar-mcp finalize examples/champion_custom_dragon_raw.jpg examples/champion_custom_dragon_80x80.png --max-colors 16
+showdown-avatar-mcp validate examples/champion_custom_dragon_80x80.png
+```
+
+| Stage | Visual | Specs & Notes |
+|---|---|---|
+| **Raw Generator Output (`1024x1024`)** | <img src="champion_custom_dragon_raw.jpg" width="220" alt="Raw Champion + Custom Dragon"/> | Original custom obsidian-crimson dragon on LEFT + Champion on right |
+| **Final Showdown Sprite (`80x80`)** | ![Champion + Custom Dragon 80x80](champion_custom_dragon_80x80.png) | Exact `80x80` indexed PNG (`mode: P`, `1,954` bytes, binary alpha) |
+| **4x Pixel Preview (`320x320`)** | <img src="champion_custom_dragon_80x80_preview_4x.png" width="220" alt="4x Champion + Custom Dragon"/> | Clean 16-color Gen-5 palette preserving amber chest core & crimson wings |
+
+**Validation Output (`PASS_GEN5_CLEAN`):**
+- `width x height`: `80x80`, `mode`: `P`, `semi_alpha_pixels`: `0`
+- `unique_colors`: `16`
+- `bbox`: `72x64` (`top_pad_px: 15`, `bottom_pad_px: 1`)
+- `stray_pixels`: `0`, `pure_black_pct`: `0.0%`
+
+---
+
+## Example 5: Multi-Avatar (`1` Trainer + `3` Pokémon: Lucario, Mimikyu & Shiny Umbreon)
+
+### Prompt, Finalize & Validate Commands
+```bash
+showdown-avatar-mcp prompt \
+  "silver-haired champion trainer in dark navy cyan-trimmed coat and white scarf" \
+  --companion "lucario, mimikyu, shiny umbreon" --companion-side flanking
+showdown-avatar-mcp finalize examples/multi_avatar_raw.jpg examples/multi_avatar_80x80.png --max-colors 24
+showdown-avatar-mcp validate examples/multi_avatar_80x80.png
+```
+
+| Stage | Visual | Specs & Notes |
+|---|---|---|
+| **Raw Generator Output (`1024x1024`)** | <img src="multi_avatar_raw.jpg" width="220" alt="Raw Multi-Avatar output"/> | Built with official `lucario`, `mimikyu`, & `shiny umbreon` Gen-5 refs |
+| **Final Showdown Sprite (`80x80`)** | ![Multi-Avatar 80x80](multi_avatar_80x80.png) | Exact `80x80` indexed PNG (`mode: P`, `1,996` bytes, binary alpha) |
+| **4x Pixel Preview (`320x320`)** | <img src="multi_avatar_80x80_preview_4x.png" width="220" alt="4x Multi-Avatar preview"/> | 24-color multi-avatar preserving Lucario, Mimikyu, Shiny Umbreon & trainer skin |
+
+**Validation Output (`passed: true`, `PASS_WITH_WARNINGS` — 24 colors <= 32 QC limit):**
+- `width x height`: `80x80`, `mode`: `P`, `semi_alpha_pixels`: `0`
+- `unique_colors`: `24`
+- `bbox`: `72x57` (`top_pad_px: 22`, `bottom_pad_px: 1`)
+- `stray_pixels`: `0`, `pure_black_pct`: `0.0%`

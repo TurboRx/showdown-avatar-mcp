@@ -35,6 +35,8 @@ Real `1024x1024` AI outputs converted into `PASS_GEN5_CLEAN` **`80x80`** Showdow
 | **Electric Ace** | <img src="examples/electric_ace_raw.jpg" width="140" alt="Electric Ace raw"/> | <img src="examples/electric_ace_80x80_preview_4x.png" width="140" alt="Electric Ace 4x"/> | ![Electric Ace 80x80](examples/electric_ace_80x80.png) |
 | **Hex Researcher** | <img src="examples/hex_researcher_raw.jpg" width="140" alt="Hex Researcher raw"/> | <img src="examples/hex_researcher_80x80_preview_4x.png" width="140" alt="Hex Researcher 4x"/> | ![Hex Researcher 80x80](examples/hex_researcher_80x80.png) |
 | **Trainer + Gengar** | <img src="examples/trainer_gengar_raw.jpg" width="140" alt="Trainer + Gengar raw"/> | <img src="examples/trainer_gengar_80x80_preview_4x.png" width="140" alt="Trainer + Gengar 4x"/> | ![Trainer + Gengar 80x80](examples/trainer_gengar_80x80.png) |
+| **Champion + Custom Dragon** | <img src="examples/champion_custom_dragon_raw.jpg" width="140" alt="Champion + Custom Dragon raw"/> | <img src="examples/champion_custom_dragon_80x80_preview_4x.png" width="140" alt="Champion + Custom Dragon 4x"/> | ![Champion + Custom Dragon 80x80](examples/champion_custom_dragon_80x80.png) |
+| **Multi-Avatar (1 + 3)** | <img src="examples/multi_avatar_raw.jpg" width="140" alt="Multi-Avatar raw"/> | <img src="examples/multi_avatar_80x80_preview_4x.png" width="140" alt="Multi-Avatar 4x"/> | ![Multi-Avatar 80x80](examples/multi_avatar_80x80.png) |
 
 See [examples/README.md](examples/README.md) for the exact CLI commands and validation JSON metrics.
 
@@ -78,7 +80,7 @@ python3 -m venv .venv
 | Tool | `get_smogon_avatar_rules` | Return Smogon QC guidelines, technical limits, and sprite benchmarks |
 | Tool | `find_reference_sprites_tool` | Search `1,500` Showdown trainer sprites by keyword/era and optionally download refs |
 | Tool | `find_pokemon_sprites_tool` | Search `1,350` Showdown Pokédex Gen-5 & shiny sprites for trainer+Pokémon companions |
-| Tool | `build_nano_banana_prompt_tool` | Build a Gen-5 Smogon-compliant prompt + trainer & companion Pokémon ref pack |
+| Tool | `build_nano_banana_prompt_tool` | Build prompts for solo, Trainer+Pokémon (`companion_side="left"`), or multi-avatar (`"a, b, c"`) |
 | Tool | `finalize_showdown_avatar_tool` | Auto-key chroma/enclosed holes, cell-downsample to `80x80`, quantize palette, save `*_preview_4x.png` |
 | Tool | `validate_showdown_avatar_tool` | Audit any `80x80` PNG (`PASS_GEN5_CLEAN` / `PASS_WITH_WARNINGS` / `FAIL`) |
 | Resource | `smogon://custom-avatar-rules` | JSON representation of [`data/smogon_rules.json`](data/smogon_rules.json) |
@@ -88,8 +90,10 @@ python3 -m venv .venv
 Every workflow also runs directly from the terminal without an MCP client:
 
 ```bash
-# 1. Build a Nano Banana 3 prompt + reference sprite pack
+# 1. Build a prompt (solo, Trainer+Pokemon on left, or multi-avatar with comma-separated Pokemon)
 showdown-avatar-mcp prompt "hoodie trainer with purple sunglasses" --companion "haunter"
+showdown-avatar-mcp prompt "champion in crimson cape" --companion "custom obsidian dragon" --companion-side left
+showdown-avatar-mcp prompt "navy coat champion" --companion "lucario, mimikyu, shiny umbreon" --companion-side flanking
 
 # 2. Search and download official Showdown Gen-5 trainer & companion Pokemon references
 showdown-avatar-mcp refs "electric cyberpunk" --limit 4 --download-dir /tmp/ps-refs
