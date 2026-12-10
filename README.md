@@ -37,7 +37,14 @@ python3 -m venv .venv
 
 # 3. Validate any 80x80 PNG against Smogon QC checks
 .venv/bin/showdown-avatar-mcp validate final_avatar.png
+
+# 4. Refresh sprite catalog & Smogon CA stats from live upstream sources
+.venv/bin/showdown-avatar-mcp sync
 ```
+
+## Automated Weekly Data Sync (GitHub Actions)
+- [`.github/workflows/sync-research.yml`](.github/workflows/sync-research.yml) runs weekly (`Monday 06:00 UTC`) and via manual `workflow_dispatch` to pull new Showdown trainer sprites and updated Smogon CA index counts, verify with `pytest`, and commit any diffs automatically.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `pytest` on every push and pull request to `main`.
 
 ## MCP Configuration (`mcp_config.json`)
 ```json

@@ -10,6 +10,7 @@ from mcp.server.mcpserver import MCPServer
 
 from .catalog import build_nano_banana_prompt, find_reference_sprites, load_rules
 from .processor import finalize_showdown_avatar
+from .sync import sync_research_data
 from .validator import validate_showdown_avatar
 
 mcp = MCPServer(
@@ -125,6 +126,9 @@ def main() -> None:
     p_val = sub.add_parser("validate", help="Validate an 80x80 Showdown avatar PNG")
     p_val.add_argument("image_path")
 
+    p_sync = sub.add_parser("sync", help="Update research catalog & Smogon stats from live sources")
+    p_sync.add_argument("--dry-run", action="store_true", help="Fetch and diff without writing files")
+
     args = parser.parse_args()
     if args.cmd == "prompt":
         print(json.dumps(build_nano_banana_prompt(args.description, num_refs=args.refs, include_companion=args.companion), indent=2))
@@ -134,6 +138,8 @@ def main() -> None:
         print(json.dumps(finalize_showdown_avatar(args.input_path, args.output_path, max_colors=args.max_colors, bottom_pad=args.bottom_pad, flip_horizontal=args.flip), indent=2))
     elif args.cmd == "validate":
         print(json.dumps(validate_showdown_avatar(args.image_path), indent=2))
+    elif args.cmd == "sync":
+        print(json.dumps(sync_research_data(dry_run=args.dry_run), indent=2))
     else:
         mcp.run(transport="stdio")
 

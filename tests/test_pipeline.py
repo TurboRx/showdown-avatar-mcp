@@ -15,6 +15,12 @@ from showdown_avatar_mcp.catalog import (
 )
 from showdown_avatar_mcp.processor import finalize_showdown_avatar
 from showdown_avatar_mcp.server import mcp
+from showdown_avatar_mcp.sync import (
+    aggregate_smogon_sheets,
+    classify_trainer_era,
+    parse_showdown_trainers_html,
+    parse_smogon_customs_links,
+)
 from showdown_avatar_mcp.validator import validate_showdown_avatar
 
 
@@ -136,3 +142,33 @@ def test_quantization_preserves_contrast_and_clears_enclosed_chroma(tmp_path: Pa
     assert int(arr[65, 40, 0]) < 80
     assert arr[65, 40, 3] == 255
     assert int(np.sum(arr[47:56, 37:44, 3] == 0)) >= 4
+
+
+def test_sync_parsers_and_classifier() -> None:
+    assert classify_trainer_era("hilbert") == "gen5_or_standard"
+    assert classify_trainer_era("dawn-gen4pt") == "gen4"
+    assert classify_trainer_era("steven-masters5") == "masters_custom_pixel"
+
+    all_html = """
+    <figure id="hilbert.png"><img src="hilbert.png"/><figcaption><a href="hilbert.png">hilbert</a></figcaption></figure>
+    <figure id="willem.png"><img src="willem.png"/><figcaption><a href="willem.png">willem</a><br />by kyledove</figcaption></figure>
+    """
+    recent_html = '<figure id="willem.png"><figcaption><a href="willem.png">willem</a></figcaption></figure>'
+    cat = parse_showdown_trainers_html(all_html, recent_html)
+    assert cat["total_sprites"] == 2
+    assert cat["credited_sprites"] == 1
+    by_id = {s["id"]: s for s in cat["sprites"]}
+    assert by_id["willem"]["recent"] is True
+    assert by_id["willem"]["artist"] == "kyledove"
+    assert by_id["hilbert"]["recent"] is False
+
+    smogon_html = '<a href="//docs.google.com/spreadsheets/d/e/SHEET123/pubhtml?gid=0&single=true">link</a>'
+    links = parse_smogon_customs_links(smogon_html)
+    assert links == [("personal", "SHEET123", "0")]
+
+    csv_text = "User,Avatar,Artist,Artist 2,Small Mod,From Scratch\nalice,,Clem,,1,\nbob,,Clem,Brumirage,,1\n"
+    stats = aggregate_smogon_sheets({"personal": csv_text}, pubhtml_imgs=["https://example.com/a.png"])
+    assert stats["total_rows"] == 2
+    assert stats["top_artists"][0] == ["Clem", 2]
+    assert stats["creation_types_personal_and_indexed"] == {"From Scratch": 1, "Small Mod": 1}
+    assert stats["pubhtml_sheet_img_count"] == 1
