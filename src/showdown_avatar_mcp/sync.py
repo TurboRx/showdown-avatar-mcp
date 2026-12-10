@@ -1,4 +1,4 @@
-"""Sync utilities to keep research datasets updated from Showdown and Smogon."""
+"""Sync utilities to keep datasets updated from Showdown and Smogon."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .catalog import RESEARCH_DIR, load_catalog
+from .catalog import DATA_DIR, load_catalog
 
 SHOWDOWN_TRAINERS_URL = "https://play.pokemonshowdown.com/sprites/trainers/"
 SHOWDOWN_RECENT_URL = "https://play.pokemonshowdown.com/sprites/trainers/?view=sprites&filter=recent"
@@ -208,12 +208,12 @@ def aggregate_smogon_sheets(
     }
 
 
-def sync_research_data(
+def sync_data(
     output_dir: Path | None = None,
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Fetch latest Showdown sprites and Smogon Custom Avatar sheet statistics."""
-    target_dir = (output_dir or RESEARCH_DIR).resolve()
+    target_dir = (output_dir or DATA_DIR).resolve()
     catalog_path = target_dir / "trainer_sprites_catalog.json"
     stats_path = target_dir / "smogon_ca_stats.json"
 

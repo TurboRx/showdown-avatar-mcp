@@ -19,10 +19,10 @@ Real `1024x1024` AI outputs converted to exact `80x80` Showdown PNGs (`PASS_GEN5
 
 See [examples/README.md](examples/README.md) for full CLI commands and QC metrics.
 
-## Dataset & Research Included (`research/`)
-- `research/smogon_rules.json` & `research/smogon_guidelines.md`: Machine-readable Smogon Custom Avatar Quality Guidelines and measurements across 81 official Showdown sprites.
-- `research/trainer_sprites_catalog.json`: Metadata & URLs for **1,500** public Showdown trainer sprites (`850` artist-credited, `238` recent) without redistributing copyrighted PNGs.
-- `research/smogon_ca_stats.json`: Empirical statistics across **8,381** rows from Smogon's official Custom Avatar index (`smogon.com/smeargle/customs/`).
+## Dataset Included (`data/`)
+- `data/smogon_rules.json` & `data/smogon_guidelines.md`: Machine-readable Smogon Custom Avatar Quality Guidelines and measurements across 81 official Showdown sprites.
+- `data/trainer_sprites_catalog.json`: Metadata & URLs for **1,500** public Showdown trainer sprites (`850` artist-credited, `238` recent) without redistributing copyrighted PNGs.
+- `data/smogon_ca_stats.json`: Empirical statistics across **8,381** rows from Smogon's official Custom Avatar index (`smogon.com/smeargle/customs/`).
 
 ## Installation & Quick CLI Test
 ```bash
@@ -43,7 +43,7 @@ python3 -m venv .venv
 ```
 
 ## Automated Weekly Data Sync (GitHub Actions)
-- [`.github/workflows/sync-research.yml`](.github/workflows/sync-research.yml) runs weekly (`Monday 06:00 UTC`) and via manual `workflow_dispatch` to pull new Showdown trainer sprites and updated Smogon CA index counts, verify with `pytest`, and commit any diffs automatically.
+- [`.github/workflows/sync-data.yml`](.github/workflows/sync-data.yml) runs weekly (`Monday 06:00 UTC`) and via manual `workflow_dispatch` to pull new Showdown trainer sprites and updated Smogon CA index counts, verify with `pytest`, and commit any diffs automatically.
 - [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `pytest` on every push and pull request to `main`.
 
 ## MCP Configuration (`mcp_config.json`)

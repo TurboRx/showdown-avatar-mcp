@@ -1,4 +1,4 @@
-name: Sync Showdown & Smogon Research Data
+name: Sync Showdown & Smogon Data
 
 on:
   schedule:
@@ -30,14 +30,14 @@ jobs:
       - name: Validate synced dataset with pytest
         run: pytest -v
 
-      - name: Commit and push updated research data if changed
+      - name: Commit and push updated data if changed
         run: |
-          if git diff --quiet research/; then
-            echo "No research dataset changes detected."
+          if git diff --quiet data/; then
+            echo "No data changes detected."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/trainer_sprites_catalog.json research/smogon_ca_stats.json
+          git add data/trainer_sprites_catalog.json data/smogon_ca_stats.json
           git commit -m "chore(data): auto-sync Showdown trainer sprites & Smogon CA stats"
           git push

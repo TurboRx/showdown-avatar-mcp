@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RESEARCH_DIR = REPO_ROOT / "research"
+DATA_DIR = REPO_ROOT / "data"
 
 STOPWORDS = frozenset(
     {
@@ -89,14 +89,14 @@ DEFAULT_GEN5_ANCHORS = ("hilbert", "hilda", "n", "acetrainer", "acetrainerf", "c
 @lru_cache(maxsize=1)
 def load_rules() -> dict[str, Any]:
     """Load Smogon Custom Avatar rules and pixel benchmarks."""
-    return json.loads((RESEARCH_DIR / "smogon_rules.json").read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / "smogon_rules.json").read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
 def load_catalog() -> dict[str, Any]:
     """Load indexed official Pokemon Showdown trainer sprites."""
     return json.loads(
-        (RESEARCH_DIR / "trainer_sprites_catalog.json").read_text(encoding="utf-8")
+        (DATA_DIR / "trainer_sprites_catalog.json").read_text(encoding="utf-8")
     )
 
 
