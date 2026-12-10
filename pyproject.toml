@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "showdown-avatar-mcp"
 version = "0.1.0"
-description = "MCP server, Smogon style spec, reference sprite picker, and 80x80 pixel-art post-processor for Pokemon Showdown custom avatars."
+description = "Model Context Protocol (MCP) server, Smogon spec, and deterministic 80x80 pixel-art post-processor for Pokemon Showdown custom avatars."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -15,12 +15,18 @@ authors = [
 ]
 keywords = [
     "mcp",
+    "mcp-server",
     "model-context-protocol",
+    "pokemon",
     "pokemon-showdown",
     "smogon",
     "pixel-art",
     "sprites",
+    "gemini",
     "nano-banana",
+    "ai-agents",
+    "agent-skills",
+    "image-processing",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
