@@ -119,6 +119,7 @@ def parse_showdown_trainers_html(all_html: str, recent_html: str) -> dict[str, A
         "source": SHOWDOWN_TRAINERS_URL,
         "total_sprites": len(sprites),
         "credited_sprites": sum(1 for item in sprites if item["artist"]),
+        "recent_sprites": sum(1 for item in sprites if item["recent"]),
         "era_counts": era_counts,
         "sprites": sprites,
     }
@@ -183,7 +184,11 @@ def aggregate_smogon_sheets(
             for col_idx in artist_cols:
                 if col_idx < len(row):
                     artist = row[col_idx].strip()
-                    if artist and artist.lower() not in {"?", "unknown", "n/a", "none", "-"}:
+                    if (
+                        artist
+                        and artist.strip("?- ").strip()
+                        and artist.lower() not in {"unknown", "n/a", "none", "tbd"}
+                    ):
                         artist_counts[artist] += 1
 
             for col_idx, canonical in creation_col_map.items():

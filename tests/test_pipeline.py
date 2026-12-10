@@ -157,6 +157,7 @@ def test_sync_parsers_and_classifier() -> None:
     cat = parse_showdown_trainers_html(all_html, recent_html)
     assert cat["total_sprites"] == 2
     assert cat["credited_sprites"] == 1
+    assert cat["recent_sprites"] == 1
     by_id = {s["id"]: s for s in cat["sprites"]}
     assert by_id["willem"]["recent"] is True
     assert by_id["willem"]["artist"] == "kyledove"
@@ -166,9 +167,9 @@ def test_sync_parsers_and_classifier() -> None:
     links = parse_smogon_customs_links(smogon_html)
     assert links == [("personal", "SHEET123", "0")]
 
-    csv_text = "User,Avatar,Artist,Artist 2,Small Mod,From Scratch\nalice,,Clem,,1,\nbob,,Clem,Brumirage,,1\n"
+    csv_text = "User,Avatar,Artist,Artist 2,Small Mod,From Scratch\nalice,,Clem,???,1,\nbob,,Clem,Brumirage,,1\n"
     stats = aggregate_smogon_sheets({"personal": csv_text}, pubhtml_imgs=["https://example.com/a.png"])
     assert stats["total_rows"] == 2
-    assert stats["top_artists"][0] == ["Clem", 2]
+    assert stats["top_artists"] == [["Clem", 2], ["Brumirage", 1]]
     assert stats["creation_types_personal_and_indexed"] == {"From Scratch": 1, "Small Mod": 1}
     assert stats["pubhtml_sheet_img_count"] == 1
